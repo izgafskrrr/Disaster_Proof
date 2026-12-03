@@ -225,3 +225,36 @@ class HouseData {
     return h;
   }
 }
+
+/// ตัวอย่างสิ่งที่จะวางขณะลากนิ้ว (แสดงเป็นเงาสีเขียว/แดงบนตาราง)
+class BuildPreview {
+  /// ช่องที่จะปูพื้น/มุงหลังคา (x, y)
+  final List<(int, int)> cells;
+
+  /// เส้นขอบที่จะก่อผนัง/วางหน้าต่าง และระดับที่ชิ้นใหม่จะไปวาง
+  final List<EdgeRef> edges;
+  final List<int> levels;
+
+  /// true = วางได้, false = วางไม่ได้ (เช่น เหรียญไม่พอ)
+  final bool ok;
+
+  /// true = โหมดรื้อถอน (เงาสีส้ม)
+  final bool removing;
+
+  /// true = วาดเงาที่ระดับหลังคา
+  final bool raised;
+
+  const BuildPreview({
+    this.cells = const [],
+    this.edges = const [],
+    this.levels = const [],
+    this.ok = true,
+    this.raised = false,
+    this.removing = false,
+  });
+
+  int edgeBase(EdgeRef e) {
+    final k = edges.indexOf(e);
+    return k < 0 || k >= levels.length ? 0 : levels[k];
+  }
+}

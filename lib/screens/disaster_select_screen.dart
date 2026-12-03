@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/game_data.dart';
 import '../data/game_state.dart';
@@ -34,11 +34,10 @@ class _DisasterSelectScreenState extends State<DisasterSelectScreen> {
                   ),
                 ]),
                 const SizedBox(height: 8),
-                FramePanel(
+                const FramePanel(
                   asset: Img.frameSilver,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-                  child: const Text('Choose Disaster',
+                  padding: EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+                  child: Text('Choose Disaster',
                       style: TextStyle(
                           color: kPanelText,
                           fontSize: 22,
@@ -92,7 +91,9 @@ class _DisasterSelectScreenState extends State<DisasterSelectScreen> {
             const SizedBox(height: 8),
             Text(d.name,
                 style: const TextStyle(
-                    color: kPanelText, fontSize: 18, fontWeight: FontWeight.w800)),
+                    color: kPanelText,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800)),
             Text(d.nameEn,
                 style: const TextStyle(color: Colors.white54, fontSize: 12)),
             const SizedBox(height: 6),

@@ -129,8 +129,7 @@ String _advice(HouseData h, _Stats s, double strength, DisasterType d) {
   final deficit = <String, double>{};
   for (final p in h.pieces) {
     final w = partSpec(p.part).weight[d]!;
-    deficit[p.material] =
-        (deficit[p.material] ?? 0) + w * (100 - p.resist(d));
+    deficit[p.material] = (deficit[p.material] ?? 0) + w * (100 - p.resist(d));
   }
   String? worstId;
   var worstVal = -1.0;
@@ -141,8 +140,8 @@ String _advice(HouseData h, _Stats s, double strength, DisasterType d) {
     }
   });
   MaterialSpec best = materialById('concrete');
-  for (final id in const ['wood', 'brick', 'concrete', 'steel']) {
-    final m = materialById(id);
+  for (final m in materials.where((m) => m.family != 'glass')) {
+    // (เทียบทุกชนิดย่อยที่ใช้ทำโครงสร้างได้)
     if (m.resist[d]! > best.resist[d]!) best = m;
   }
   if (worstId != null && strength < 75) {

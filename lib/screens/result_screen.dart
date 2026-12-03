@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/game_data.dart';
 import '../data/game_state.dart';
@@ -23,11 +23,10 @@ class ResultScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                FramePanel(
+                const FramePanel(
                   asset: Img.frameSilver,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
-                  child: const Text('Test Results',
+                  padding: EdgeInsets.symmetric(horizontal: 28, vertical: 10),
+                  child: Text('Test Results',
                       style: TextStyle(
                           color: kPanelText,
                           fontSize: 22,
@@ -87,8 +86,10 @@ class ResultScreen extends StatelessWidget {
                       const SizedBox(height: 12),
                       _bar('โครงสร้าง (Structural Integrity)', r.strength,
                           Icons.home_work_outlined),
-                      _bar('ความคุ้มค่า (Value)', r.value, Icons.savings_outlined),
-                      _bar('การออกแบบ (Design)', r.design, Icons.design_services),
+                      _bar('ความคุ้มค่า (Value)', r.value,
+                          Icons.savings_outlined),
+                      _bar('การออกแบบ (Design)', r.design,
+                          Icons.design_services),
                     ],
                   ),
                 ),
@@ -154,9 +155,11 @@ class ResultScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(label,
-                        style: const TextStyle(color: kPanelText, fontSize: 12)),
+                        style:
+                            const TextStyle(color: kPanelText, fontSize: 12)),
                     Text('$value/100',
-                        style: const TextStyle(color: kPanelText, fontSize: 12)),
+                        style:
+                            const TextStyle(color: kPanelText, fontSize: 12)),
                   ],
                 ),
                 const SizedBox(height: 3),

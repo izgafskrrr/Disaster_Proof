@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/game_state.dart';
 import '../widgets/ui.dart';
@@ -41,8 +41,8 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 12),
               ImgButton(
                 label: 'Materials',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const MaterialsScreen())),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const MaterialsScreen())),
               ),
               const SizedBox(height: 8),
               ImgButton(
@@ -53,8 +53,8 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 8),
               ImgButton(
                 label: 'Shop',
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const ShopScreen())),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ShopScreen())),
               ),
               const SizedBox(height: 40),
             ],

@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/game_data.dart';
 
@@ -82,7 +82,8 @@ class DisasterEffectPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size,
         Paint()..color = const Color(0xFF3E2A1A).withValues(alpha: 0.18));
     final rnd = Random(11);
-    final dust = Paint()..color = const Color(0xFFD7B98E).withValues(alpha: 0.35);
+    final dust = Paint()
+      ..color = const Color(0xFFD7B98E).withValues(alpha: 0.35);
     for (var i = 0; i < 40; i++) {
       final x = rnd.nextDouble() * size.width;
       final y = size.height * (0.5 + 0.5 * rnd.nextDouble()) -
@@ -108,7 +109,8 @@ class DisasterEffectPainter extends CustomPainter {
       final x = rnd.nextDouble() * size.width;
       final flick = 0.6 + 0.4 * sin(t * 40 + i);
       final r = (10 + rnd.nextDouble() * 22) * flick;
-      final y = size.height - (rnd.nextDouble() * 0.25 * size.height) * (0.4 + t);
+      final y =
+          size.height - (rnd.nextDouble() * 0.25 * size.height) * (0.4 + t);
       canvas.drawCircle(
           Offset(x, y),
           r,

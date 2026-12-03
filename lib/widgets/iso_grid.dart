@@ -1,13 +1,15 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:material_ui/material_ui.dart';
 
 import '../data/game_data.dart';
 import '../data/house.dart';
 
 /// ค่าสัดส่วนของฉาก Isometric (หน่วยความสูงเป็นเท่าของความกว้างช่อง)
 class IsoGeom {
-  static const thRatio = 0.62; // ความสูงช่อง / ความกว้างช่อง (ให้ตรงกับพื้นในภาพพื้นหลัง)
+  static const thRatio =
+      0.62; // ความสูงช่อง / ความกว้างช่อง (ให้ตรงกับพื้นในภาพพื้นหลัง)
   static const wallH = 0.62; // ความสูงผนัง 1 ระดับ
   static const roofRise = 0.40; // ความสูงของยอดหลังคา
   static const slab = 0.10;
@@ -38,7 +40,11 @@ class _Poly {
   final Color color;
   final bool isLine;
   final double w;
-  _Poly(this.pts, this.color, {this.isLine = false, this.w = 1});
+
+  /// false = ไม่วาดเส้นขอบดำ (ใช้กับสามเหลี่ยมย่อยของหลังคาผืนใหญ่)
+  final bool stroke;
+  _Poly(this.pts, this.color,
+      {this.isLine = false, this.w = 1, this.stroke = true});
 
   Path get path {
     final p = Path()..moveTo(pts[0].dx, pts[0].dy);
@@ -155,6 +161,45 @@ class IsoScene {
     return best;
   }
 
+  /// ความสูงฐานของหลังคาแต่ละช่อง: หลังคาที่ต่อกันเป็นผืนเดียวใช้ความสูงเดียวกัน
+  /// (ตามผนังที่สูงที่สุดใต้ผืนนั้น) เพื่อให้ผืนหลังคาเรียบไม่เป็นขั้นบันได
+  late final Map<int, double> _roofZ = _calcRoofZ();
+
+  Map<int, double> _calcRoofZ() {
+    final out = <int, double>{};
+    final seen = <int>{};
+    for (var i = 0; i < n * n; i++) {
+      if (h.roofs[i] == null || seen.contains(i)) continue;
+      final comp = <int>[];
+      final q = [i];
+      seen.add(i);
+      while (q.isNotEmpty) {
+        final c = q.removeLast();
+        comp.add(c);
+        final p = h.roofs[c]!;
+        for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+          final nx = c % n + dx;
+          final ny = c ~/ n + dy;
+          if (!h.inCell(nx, ny)) continue;
+          final ni = h.cellIdx(nx, ny);
+          final o = h.roofs[ni];
+          if (o == null || seen.contains(ni) || !p.joins(o)) continue;
+          seen.add(ni);
+          q.add(ni);
+        }
+      }
+      var best = -1.0;
+      for (final c in comp) {
+        best = max(best, _roofBase(c % n, c ~/ n));
+      }
+      if (best < 0) best = IsoGeom.wallH;
+      for (final c in comp) {
+        out[c] = best;
+      }
+    }
+    return out;
+  }
+
   // ---------- รูปทรงพื้นฐาน ----------
 
   List<_Poly> _box(double x0, double y0, double x1, double y1, double z0,
@@ -186,31 +231,6 @@ class IsoScene {
     ];
   }
 
-  /// แท่งที่มีหน้าบนลาดเอียง: hA..hD = ความสูงสัมบูรณ์ที่มุม (x0,y0) (x1,y0) (x1,y1) (x0,y1)
-  List<_Poly> _prism(double x0, double y0, double x1, double y1, double zb,
-      double hA, double hB, double hC, double hD, Color base) {
-    return [
-      _Poly([
-        scr(x0, y1, zb),
-        scr(x1, y1, zb),
-        scr(x1, y1, hC),
-        scr(x0, y1, hD),
-      ], _shade(base, -0.16)),
-      _Poly([
-        scr(x1, y0, zb),
-        scr(x1, y1, zb),
-        scr(x1, y1, hC),
-        scr(x1, y0, hB),
-      ], _shade(base, -0.32)),
-      _Poly([
-        scr(x0, y0, hA),
-        scr(x1, y0, hB),
-        scr(x1, y1, hC),
-        scr(x0, y1, hD),
-      ], _shade(base, 0.10)),
-    ];
-  }
-
   Offset _facePt(List<Offset> f, double u, double v) =>
       _lerp(_lerp(f[0], f[1], u), _lerp(f[3], f[2], u), v);
 
@@ -225,8 +245,7 @@ class IsoScene {
       c + Offset(s * 0.06, s * 0.10),
       c + Offset(-s * 0.04, s * 0.20),
       c + Offset(s * 0.05, s * 0.30),
-    ], Colors.black.withValues(alpha: min(0.85, d)),
-        isLine: true, w: 1.6);
+    ], Colors.black.withValues(alpha: min(0.85, d)), isLine: true, w: 1.6);
   }
 
   // ---------- พื้น ----------
@@ -237,7 +256,7 @@ class IsoScene {
     final polys = _box(vx0, vy0, vx0 + 1, vy0 + 1, 0, IsoGeom.slab, base);
     final line = Colors.black.withValues(alpha: 0.20);
     const z = IsoGeom.slab;
-    switch (p.material) {
+    switch (p.spec.family) {
       case 'wood':
         for (final f in const [0.25, 0.5, 0.75]) {
           polys.add(_Poly(
@@ -297,10 +316,8 @@ class IsoScene {
   _Item _roofItem(Piece p, int x, int y, double vx0, double vy0) {
     final d = _d(p);
     final c = _collapse(d);
-    final rb = _roofBase(x, y);
-    final zt = (rb < 0 ? IsoGeom.wallH : rb) * (1 - 0.85 * c);
+    final zt = (_roofZ[h.cellIdx(x, y)] ?? IsoGeom.wallH) * (1 - 0.85 * c);
     final base = _dmgColor(_shade(p.spec.color, -0.08), d);
-    final rise = IsoGeom.roofRise * (1 - 0.5 * c);
 
     // ชายคายื่นออก เว้นด้านที่ต่อกับหลังคาชิ้นข้างเคียง เพื่อให้ต่อกันเป็นผืนเดียว
     const ov = 0.08;
@@ -315,114 +332,153 @@ class IsoScene {
     final polys = <_Poly>[];
     final line = Colors.black.withValues(alpha: 0.22);
 
-    // ลายกระเบื้องบนผืนลาด q = [ฐาน0, ฐาน1, ยอด1, ยอด0]
-    void tiles(List<Offset> q) {
-      for (final t in const [0.34, 0.68]) {
-        polys.add(_Poly([_lerp(q[0], q[3], t), _lerp(q[1], q[2], t)], line,
-            isLine: true));
+    _slopedRoof(polys, p, x, y, vx0, vy0, x0, y0, x1, y1, zt, c, base, line, j);
+    if (d > 0.35) polys.add(_crack(scr(xm, ym, zt + 0.2), d));
+    return _Item(vx0 + vy0 + 1, 2, PieceRef(1, 0, x, y), polys);
+  }
+
+  /// หลังคาทุกทรงวาดเป็นผืนเดียว: ความสูงแต่ละจุดคิดจากตำแหน่งในผืนหลังคาทั้งผืน
+  /// แบน = ระนาบเดียว, เพิง = ลาดด้านเดียว, จั่ว = ลาดสองด้าน (สันอยู่กลางผืน), ปั้นหยา = ลาดสี่ด้าน
+  /// วาดแต่ละช่องเป็นสามเหลี่ยม 8 ชิ้นรอบจุดกลางช่อง ให้สันและตะเข้ตรงตำแหน่ง
+  void _slopedRoof(
+      List<_Poly> polys,
+      Piece p,
+      int x,
+      int y,
+      double vx0,
+      double vy0,
+      double x0,
+      double y0,
+      double x1,
+      double y1,
+      double zt,
+      double c,
+      Color base,
+      Color line,
+      bool Function(int, int) j) {
+    final rx0 = (x - _run(x, y, -1, 0, p)).toDouble();
+    final rx1 = (x + 1 + _run(x, y, 1, 0, p)).toDouble();
+    final ry0 = (y - _run(x, y, 0, -1, p)).toDouble();
+    final ry1 = (y + 1 + _run(x, y, 0, 1, p)).toDouble();
+    final k = 0.8 * (1 - 0.5 * c); // ความชันต่อ 1 ช่อง
+    final cap = 1.1 * (1 - 0.5 * c); // ยอดสูงสุด (ผืนกว้างมากจะเป็นทรงตัด)
+    final shape = p.shape;
+    final hip = shape == RoofShape.hip;
+    // ความสูงเปลี่ยนตามแกน y หรือไม่
+    // จั่ว dir 0 = สันขนานแกน x -> ลาดตามแกน y / เพิง dir 1,3 = ลาดลงตามแกน y
+    final acrossY = shape == RoofShape.shed ? p.dir % 2 == 1 : p.dir % 2 == 0;
+
+    double hAt(double vx, double vy) {
+      final l = toLogic(vx, vy);
+      switch (shape) {
+        case RoofShape.flat:
+          return zt + 0.08;
+        case RoofShape.shed:
+          // เพิงผืนเดียว: สูงด้านหนึ่งแล้วลาดลงไปทิศ dir (0 = +x, 1 = +y, 2 = -x, 3 = -y)
+          final s0 = acrossY ? ry0 : rx0;
+          final s1 = acrossY ? ry1 : rx1;
+          final f = ((acrossY ? l.$2 : l.$1) - s0) / (s1 - s0);
+          final drop = min(cap, 0.35 * (s1 - s0) * (1 - 0.5 * c));
+          return zt + 0.08 + drop * (p.dir < 2 ? 1 - f : f);
+        case RoofShape.gable:
+        case RoofShape.hip:
+          final dxe = min(l.$1 - rx0, rx1 - l.$1);
+          final dye = min(l.$2 - ry0, ry1 - l.$2);
+          final dist = hip ? min(dxe, dye) : (acrossY ? dye : dxe);
+          return zt + min(cap, k * dist);
       }
     }
 
-    switch (p.shape) {
-      case RoofShape.flat:
-        {
-          final top = zt + 0.08;
-          polys.addAll(_prism(x0, y0, x1, y1, zt, top, top, top, top, base));
-        }
-      case RoofShape.gable:
-        {
-          final top = zt + rise;
-          // แนวสันตามแกนตารางจริง แล้วแปลงเป็นแกนมุมมอง
-          final ridgeAlongVx = (p.dir % 2 == 0) == (rot % 2 == 0);
-          if (ridgeAlongVx) {
-            final back = [
-              scr(x0, y0, zt),
-              scr(x1, y0, zt),
-              scr(x1, ym, top),
-              scr(x0, ym, top)
-            ];
-            final front = [
-              scr(x0, y1, zt),
-              scr(x1, y1, zt),
-              scr(x1, ym, top),
-              scr(x0, ym, top)
-            ];
-            polys.add(_Poly(back, _shade(base, 0.08)));
-            polys.add(_Poly(front, _shade(base, -0.12)));
-            tiles(back);
-            tiles(front);
-            if (!j(1, 0)) {
-              polys.add(_Poly(
-                  [scr(x1, y0, zt), scr(x1, y1, zt), scr(x1, ym, top)],
-                  _shade(base, -0.30)));
-            }
-          } else {
-            final back = [
-              scr(x0, y0, zt),
-              scr(x0, y1, zt),
-              scr(xm, y1, top),
-              scr(xm, y0, top)
-            ];
-            final front = [
-              scr(x1, y0, zt),
-              scr(x1, y1, zt),
-              scr(xm, y1, top),
-              scr(xm, y0, top)
-            ];
-            polys.add(_Poly(back, _shade(base, 0.08)));
-            polys.add(_Poly(front, _shade(base, -0.28)));
-            tiles(back);
-            tiles(front);
-            if (!j(0, 1)) {
-              polys.add(_Poly(
-                  [scr(x0, y1, zt), scr(x1, y1, zt), scr(xm, y1, top)],
-                  _shade(base, -0.14)));
-            }
-          }
-        }
-      case RoofShape.shed:
-        {
-          // ลาดลงไปทิศ dir: 0 = +x, 1 = +y, 2 = -x, 3 = -y (พิกัดตารางจริง)
-          final dx = p.dir == 0 ? 1 : (p.dir == 2 ? -1 : 0);
-          final dy = p.dir == 1 ? 1 : (p.dir == 3 ? -1 : 0);
-          final a = _run(x, y, -dx, -dy, p); // ช่องต่อเนื่องด้านสูง
-          final b = _run(x, y, dx, dy, p); // ช่องต่อเนื่องด้านต่ำ
-          final len = (a + 1 + b).toDouble();
-          final s0 = dx != 0 ? (dx > 0 ? x : -(x + 1)) : (dy > 0 ? y : -(y + 1));
-          final sStart = (s0 - a).toDouble();
-          double hAt(double vx, double vy) {
-            final l = toLogic(vx, vy);
-            final s = dx != 0 ? l.$1 * dx : l.$2 * dy;
-            final f = _c01((s - sStart) / len);
-            return zt + 0.08 + 0.45 * (1 - 0.5 * c) * (1 - f);
-          }
-
-          polys.addAll(_prism(x0, y0, x1, y1, zt, hAt(x0, y0), hAt(x1, y0),
-              hAt(x1, y1), hAt(x0, y1), base));
-        }
-      case RoofShape.hip:
-        {
-          final apex = scr(xm, ym, zt + rise);
-          final b00 = scr(x0, y0, zt);
-          final b10 = scr(x1, y0, zt);
-          final b11 = scr(x1, y1, zt);
-          final b01 = scr(x0, y1, zt);
-          polys.add(_Poly([b00, b10, apex], _shade(base, 0.10)));
-          polys.add(_Poly([b00, b01, apex], _shade(base, 0.02)));
-          final fl = _Poly([b01, b11, apex], _shade(base, -0.08));
-          final fr = _Poly([b10, b11, apex], _shade(base, -0.26));
-          polys.add(fl);
-          polys.add(fr);
-          for (final t in const [0.34, 0.68]) {
-            polys.add(_Poly([_lerp(b01, apex, t), _lerp(b11, apex, t)], line,
-                isLine: true));
-            polys.add(_Poly([_lerp(b10, apex, t), _lerp(b11, apex, t)], line,
-                isLine: true));
-          }
-        }
+    final xm = vx0 + 0.5;
+    final ym = vy0 + 0.5;
+    final cz = hAt(xm, ym);
+    final ring = [
+      (x0, y0),
+      (xm, y0),
+      (x1, y0),
+      (x1, ym),
+      (x1, y1),
+      (xm, y1),
+      (x0, y1),
+      (x0, ym),
+    ];
+    for (var i = 0; i < 8; i++) {
+      final a = ring[i];
+      final b = ring[(i + 1) % 8];
+      final ha = hAt(a.$1, a.$2);
+      final hb = hAt(b.$1, b.$2);
+      final ux = a.$1 - xm, uy = a.$2 - ym, uz = ha - cz;
+      final wx = b.$1 - xm, wy = b.$2 - ym, wz = hb - cz;
+      var nx = uy * wz - uz * wy;
+      var ny = uz * wx - ux * wz;
+      var nz = ux * wy - uy * wx;
+      if (nz < 0) {
+        nx = -nx;
+        ny = -ny;
+        nz = -nz;
+      }
+      final len = sqrt(nx * nx + ny * ny + nz * nz);
+      if (len < 1e-9) continue;
+      nx /= len;
+      ny /= len;
+      // แสงมาจากด้านหลังซ้าย: ผืนที่หันไป +vx มืดสุด, +vy มืดรองลงมา
+      final amt = 0.10 -
+          0.60 * max(0.0, nx) -
+          0.30 * max(0.0, ny) +
+          0.06 * max(0.0, -nx) +
+          0.03 * max(0.0, -ny);
+      polys.add(_Poly([
+        scr(xm, ym, cz),
+        scr(a.$1, a.$2, ha),
+        scr(b.$1, b.$2, hb)
+      ], _shade(base, amt), stroke: false));
     }
-    if (d > 0.35) polys.add(_crack(scr(xm, ym, zt + 0.2), d));
-    return _Item(vx0 + vy0 + 1, 2, PieceRef(1, 0, x, y), polys);
+
+    // ลายกระเบื้อง: เส้นระดับขนานกับชายคา
+    if (shape == RoofShape.gable || shape == RoofShape.shed) {
+      for (final t in const [0.25, 0.5, 0.75]) {
+        final (ax, ay) =
+            acrossY ? (x.toDouble(), y + t) : (x + t, y.toDouble());
+        final (bx, by) = acrossY ? (x + 1.0, y + t) : (x + t, y + 1.0);
+        final va = toView(ax, ay);
+        final vb = toView(bx, by);
+        polys.add(_Poly([
+          scr(va.$1, va.$2, hAt(va.$1, va.$2)),
+          scr(vb.$1, vb.$2, hAt(vb.$1, vb.$2)),
+        ], line, isLine: true));
+      }
+    }
+
+    // หน้าจั่ว/ขอบด้านหน้าที่ไม่ได้ต่อกับช่องอื่น (+vx และ +vy หันเข้าหาผู้เล่น)
+    void side(List<(double, double)> pts, double amt) {
+      final hs = [for (final q in pts) hAt(q.$1, q.$2)];
+      final lo = min(zt, hs.reduce(min)); // เริ่มจากระดับชายคาเสมอ
+      final hi = hs.reduce(max);
+      if (hi - lo > 0.02) {
+        polys.add(_Poly([
+          scr(pts.first.$1, pts.first.$2, lo),
+          scr(pts.last.$1, pts.last.$2, lo),
+          for (var i = pts.length - 1; i >= 0; i--)
+            scr(pts[i].$1, pts[i].$2, hs[i]),
+        ], _shade(base, amt)));
+      }
+    }
+
+    if (!j(1, 0)) side([(x1, y0), (x1, ym), (x1, y1)], -0.22);
+    if (!j(0, 1)) side([(x0, y1), (xm, y1), (x1, y1)], -0.10);
+
+    // เส้นชายคารอบขอบผืน
+    final edge = Colors.black.withValues(alpha: 0.38);
+    void eave(List<(double, double)> pts) {
+      polys.add(_Poly(
+          [for (final q in pts) scr(q.$1, q.$2, hAt(q.$1, q.$2))], edge,
+          isLine: true, w: 0.9));
+    }
+
+    if (!j(0, -1)) eave([(x0, y0), (xm, y0), (x1, y0)]);
+    if (!j(1, 0)) eave([(x1, y0), (x1, ym), (x1, y1)]);
+    if (!j(0, 1)) eave([(x0, y1), (xm, y1), (x1, y1)]);
+    if (!j(-1, 0)) eave([(x0, y0), (x0, ym), (x0, y1)]);
   }
 
   // ---------- ผนัง ประตู หน้าต่าง (ซ้อนกันได้หลายระดับ) ----------
@@ -462,7 +518,7 @@ class IsoScene {
       final polys = <_Poly>[];
 
       if (p.part == PartType.window) {
-        final frame = p.material == 'glass'
+        final frame = p.spec.family == 'glass'
             ? _dmgColor(const Color(0xFF55606B), d)
             : base;
         const pane = Color(0xFFA5E6F5);
@@ -484,12 +540,12 @@ class IsoScene {
             _facePt(f, 0.18, 0.86),
           ], _shade(base, -0.24)));
           final knob = _facePt(f, 0.70, 0.42);
-          polys.add(_Poly([knob, knob + const Offset(0, 1)],
-              const Color(0xFFFFD54F),
+          polys.add(_Poly(
+              [knob, knob + const Offset(0, 1)], const Color(0xFFFFD54F),
               isLine: true, w: 3.5));
         } else {
           final line = Colors.black.withValues(alpha: 0.24);
-          switch (p.material) {
+          switch (p.spec.family) {
             case 'wood':
               for (final v in const [0.25, 0.5, 0.75]) {
                 polys.add(_faceLine(f, 0, v, 1, v, line));
@@ -522,7 +578,7 @@ class IsoScene {
 
   // ---------- รวมทั้งหมด ----------
 
-  List<_Item> sortedItems() {
+  List<_Item> _sortedItems() {
     final items = <_Item>[];
     for (var y = 0; y < n; y++) {
       for (var x = 0; x < n; x++) {
@@ -556,7 +612,7 @@ class IsoScene {
 
   /// หาชิ้นส่วนบนสุดที่อยู่ใต้จุดที่แตะ
   PieceRef? hitTest(Offset p) {
-    final items = sortedItems();
+    final items = _sortedItems();
     for (var k = items.length - 1; k >= 0; k--) {
       for (final poly in items[k].polys) {
         if (!poly.isLine && poly.path.contains(p)) return items[k].ref;
@@ -607,6 +663,48 @@ class IsoScene {
           ..strokeJoin = StrokeJoin.round);
   }
 
+  /// วาดตัวอย่างชิ้นส่วนที่จะวางขณะลาก (เขียว = วางได้, แดง = วางไม่ได้)
+  void paintPreview(Canvas canvas, BuildPreview pv) {
+    final col = pv.removing
+        ? const Color(0xFFFF7043)
+        : (pv.ok ? const Color(0xFF66BB6A) : const Color(0xFFEF5350));
+    final fill = Paint()..color = col.withValues(alpha: 0.40);
+    final stroke = Paint()
+      ..color = col
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    final z = pv.raised ? IsoGeom.wallH + 0.05 : IsoGeom.slab + 0.01;
+    for (final (cx, cy) in pv.cells) {
+      final v = _cellView(cx, cy);
+      final path = Path()
+        ..addPolygon([
+          scr(v.$1, v.$2, z),
+          scr(v.$1 + 1, v.$2, z),
+          scr(v.$1 + 1, v.$2 + 1, z),
+          scr(v.$1, v.$2 + 1, z),
+        ], true);
+      canvas.drawPath(path, fill);
+      canvas.drawPath(path, stroke);
+    }
+    for (final e in pv.edges) {
+      final pa = toView(e.i.toDouble(), e.j.toDouble());
+      final pb = e.axis == 0
+          ? toView(e.i.toDouble(), e.j + 1.0)
+          : toView(e.i + 1.0, e.j.toDouble());
+      final z0 = pv.edgeBase(e) * IsoGeom.wallH;
+      final z1 = z0 + IsoGeom.wallH;
+      final path = Path()
+        ..addPolygon([
+          scr(pa.$1, pa.$2, z0),
+          scr(pb.$1, pb.$2, z0),
+          scr(pb.$1, pb.$2, z1),
+          scr(pa.$1, pa.$2, z1),
+        ], true);
+      canvas.drawPath(path, fill);
+      canvas.drawPath(path, stroke);
+    }
+  }
+
   void paintPieces(Canvas canvas) {
     final fill = Paint()..style = PaintingStyle.fill;
     final outline = Paint()
@@ -614,7 +712,11 @@ class IsoScene {
       ..strokeWidth = 0.8
       ..strokeJoin = StrokeJoin.round
       ..color = Colors.black.withValues(alpha: 0.38);
-    for (final it in sortedItems()) {
+    final seam = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7
+      ..strokeJoin = StrokeJoin.round;
+    for (final it in _sortedItems()) {
       for (final poly in it.polys) {
         if (poly.isLine) {
           canvas.drawPath(
@@ -626,7 +728,12 @@ class IsoScene {
         } else {
           final path = poly.path;
           canvas.drawPath(path, fill..color = poly.color);
-          canvas.drawPath(path, outline);
+          if (poly.stroke) {
+            canvas.drawPath(path, outline);
+          } else {
+            // ปิดรอยต่อระหว่างสามเหลี่ยมสีเดียวกัน
+            canvas.drawPath(path, seam..color = poly.color);
+          }
         }
       }
     }
@@ -635,12 +742,14 @@ class IsoScene {
 
 class _IsoPainter extends CustomPainter {
   final IsoScene scene;
-  _IsoPainter(this.scene);
+  final BuildPreview? preview;
+  _IsoPainter(this.scene, this.preview);
 
   @override
   void paint(Canvas canvas, Size size) {
     scene.paintGround(canvas);
     scene.paintPieces(canvas);
+    if (preview != null) scene.paintPreview(canvas, preview!);
   }
 
   @override
@@ -657,12 +766,22 @@ class IsoGrid extends StatelessWidget {
   final double Function(Piece)? damageOf;
   final void Function(GridTap tap)? onTap;
 
+  /// ลากบนตาราง (ส่งพิกัดบนพื้นระดับ 0) ใช้ปูพื้น ก่อผนัง มุงหลังคาทีละหลายช่อง
+  final void Function(double gx, double gy)? onDragStart;
+  final void Function(double gx, double gy)? onDragUpdate;
+  final VoidCallback? onDragEnd;
+  final BuildPreview? preview;
+
   const IsoGrid({
     super.key,
     required this.house,
     this.rotation = 0,
     this.damageOf,
     this.onTap,
+    this.onDragStart,
+    this.onDragUpdate,
+    this.onDragEnd,
+    this.preview,
   });
 
   @override
@@ -679,6 +798,21 @@ class IsoGrid extends StatelessWidget {
           height: hgt,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            dragStartBehavior: DragStartBehavior.down,
+            onPanStart: onDragStart == null
+                ? null
+                : (d) {
+                    final g = scene().unproject(d.localPosition, 0);
+                    onDragStart!(g.$1, g.$2);
+                  },
+            onPanUpdate: onDragUpdate == null
+                ? null
+                : (d) {
+                    final g = scene().unproject(d.localPosition, 0);
+                    onDragUpdate!(g.$1, g.$2);
+                  },
+            onPanEnd: onDragEnd == null ? null : (_) => onDragEnd!(),
+            onPanCancel: onDragEnd,
             onTapUp: onTap == null
                 ? null
                 : (d) {
@@ -687,7 +821,7 @@ class IsoGrid extends StatelessWidget {
                     onTap!(GridTap(g.$1, g.$2, s.hitTest(d.localPosition)));
                   },
             child: CustomPaint(
-              painter: _IsoPainter(scene()),
+              painter: _IsoPainter(scene(), preview),
               size: Size(w, hgt),
             ),
           ),

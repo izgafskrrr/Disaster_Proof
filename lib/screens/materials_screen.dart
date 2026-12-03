@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/game_data.dart';
 import '../widgets/ui.dart';
@@ -34,7 +34,19 @@ class MaterialsScreen extends StatelessWidget {
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                  children: [for (final m in materials) _card(m)],
+                  children: [
+                    for (final f in materialFamilies) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+                        child: Text(f.name,
+                            style: const TextStyle(
+                                color: kOrange,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800)),
+                      ),
+                      for (final m in variantsOf(f.id)) _card(m),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -81,8 +93,8 @@ class MaterialsScreen extends StatelessWidget {
                   SizedBox(
                     width: 78,
                     child: Text(d.name,
-                        style: const TextStyle(
-                            color: kPanelText, fontSize: 12)),
+                        style:
+                            const TextStyle(color: kPanelText, fontSize: 12)),
                   ),
                   Expanded(
                     child: ClipRRect(
@@ -100,8 +112,8 @@ class MaterialsScreen extends StatelessWidget {
                     width: 26,
                     child: Text('${m.resist[d.type]}',
                         textAlign: TextAlign.right,
-                        style: const TextStyle(
-                            color: kPanelText, fontSize: 12)),
+                        style:
+                            const TextStyle(color: kPanelText, fontSize: 12)),
                   ),
                 ]),
               ),

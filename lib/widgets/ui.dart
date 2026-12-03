@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 const kOrange = Color(0xFFF5A623);
@@ -106,7 +106,8 @@ class CoinChip extends StatelessWidget {
   final String icon;
   final String text;
   final Color? textColor;
-  const CoinChip({super.key, required this.icon, required this.text, this.textColor});
+  const CoinChip(
+      {super.key, required this.icon, required this.text, this.textColor});
 
   @override
   Widget build(BuildContext context) {

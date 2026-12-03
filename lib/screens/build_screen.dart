@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/game_data.dart';
 import '../data/game_state.dart';
@@ -28,8 +28,8 @@ class BuildScreen extends StatelessWidget {
       return;
     }
     // สร้างบ้านเสร็จแล้ว ค่อยเลือกภัยพิบัติ (เลือกรอบเดียวตอนทดสอบ)
-    Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const DisasterSelectScreen()));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const DisasterSelectScreen()));
   }
 
   // ---------- บันทึก (My House หลายหลัง) ----------
@@ -79,7 +79,8 @@ class BuildScreen extends StatelessWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('บันทึกแบบบ้าน'),
-        content: const Text('ต้องการบันทึกทับหลังเดิม หรือบันทึกเป็นบ้านหลังใหม่?'),
+        content:
+            const Text('ต้องการบันทึกทับหลังเดิม หรือบันทึกเป็นบ้านหลังใหม่?'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c), child: const Text('ยกเลิก')),
@@ -118,10 +119,21 @@ class BuildScreen extends StatelessWidget {
               house: game.house,
               rotation: game.rotation,
               onTap: (t) => _onTap(context, t),
+              onDragStart: game.dragStart,
+              onDragUpdate: game.dragUpdate,
+              onDragEnd: () {
+                final msg = game.dragEnd();
+                if (msg != null) showMsg(context, msg);
+              },
+              preview: game.preview,
             ),
             // เงาด้านบน/ล่างให้ UI อ่านง่าย
             const Positioned(
-                top: 0, left: 0, right: 0, height: 150, child: _Fade(top: true)),
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 150,
+                child: _Fade(top: true)),
             const Positioned(
                 bottom: 0,
                 left: 0,
@@ -149,7 +161,8 @@ class BuildScreen extends StatelessWidget {
     final String hint;
     String? sub;
     if (game.demolish) {
-      hint = 'โหมดรื้อถอน: แตะชิ้นส่วนที่ต้องการลบ (ผนังจะลบชิ้นที่แตะและชิ้นด้านบนทั้งหมด)';
+      hint =
+          'โหมดรื้อถอน: แตะชิ้นที่ต้องการลบ หรือลากเพื่อรื้อทุกอย่างในพื้นที่';
     } else {
       hint = partSpec(game.part).hint;
       if (game.part == PartType.roof) sub = roofSpec(game.roofShape).desc;
@@ -190,8 +203,8 @@ class BuildScreen extends StatelessWidget {
                 if (sub != null)
                   Text(sub,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 11)),
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 11)),
               ],
             ),
           ),
@@ -202,7 +215,7 @@ class BuildScreen extends StatelessWidget {
 
   Widget _toolbar(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -211,10 +224,18 @@ class BuildScreen extends StatelessWidget {
               onTap: () => game.rotate(-1),
               child: rotateIcon(flip: true),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             RoundIconButton(
               onTap: () => game.rotate(1),
               child: rotateIcon(),
+            ),
+            const SizedBox(width: 4),
+            Opacity(
+              opacity: game.canUndo ? 1 : 0.4,
+              child: RoundIconButton(
+                onTap: game.undo,
+                child: const Icon(Icons.undo, color: Colors.white),
+              ),
             ),
           ]),
           Row(children: [
@@ -223,12 +244,12 @@ class BuildScreen extends StatelessWidget {
               active: game.demolish,
               child: const Icon(Icons.delete_outline, color: Colors.white),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             RoundIconButton(
               onTap: game.clear,
               child: const Icon(Icons.restart_alt, color: Colors.white),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             RoundIconButton(
               onTap: () => _save(context),
               child: const Icon(Icons.save_outlined, color: Colors.white),
@@ -266,11 +287,18 @@ class BuildScreen extends StatelessWidget {
               ]),
             ],
             const SizedBox(height: 6),
-            // แถวสุดท้าย: วัสดุที่ใช้กับชิ้นส่วนนี้ได้
+            // กลุ่มวัสดุที่ใช้กับชิ้นส่วนนี้ได้
             Row(children: [
               for (final id in spec.materials)
-                Expanded(child: _materialChip(spec, id)),
+                Expanded(child: _familyChip(familyById(id))),
             ]),
+            const SizedBox(height: 4),
+            // ชนิดย่อยของกลุ่มที่เลือก
+            Row(children: [
+              for (final m in variantsOf(game.family))
+                Expanded(child: _materialChip(spec, m.id)),
+            ]),
+            _statsLine(materialById(game.material)),
           ],
         ),
       ),
@@ -381,6 +409,58 @@ class BuildScreen extends StatelessWidget {
     return atan2(sy, sx);
   }
 
+  Widget _familyChip(MaterialFamily f) {
+    final selected = !game.demolish && game.family == f.id;
+    return GestureDetector(
+      onTap: () => game.selectFamily(f.id),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: FramePanel(
+          asset: Img.materialsFrame,
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          borderColor: selected ? kOrange : null,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(f.icon, color: f.color, size: 18),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(f.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: selected ? kOrange : kPanelText,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// ค่าต้านทานภัยพิบัติของวัสดุที่เลือก
+  Widget _statsLine(MaterialSpec m) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          for (final d in disasters)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(d.icon, color: d.color, size: 14),
+              const SizedBox(width: 2),
+              Text('${m.resist[d.type]}',
+                  style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700)),
+            ]),
+        ],
+      ),
+    );
+  }
+
   Widget _materialChip(PartSpec spec, String id) {
     final m = materialById(id);
     final selected = !game.demolish && game.material == id;
@@ -391,13 +471,24 @@ class BuildScreen extends StatelessWidget {
         padding: const EdgeInsets.all(2),
         child: FramePanel(
           asset: Img.materialsFrame,
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
           borderColor: selected ? kOrange : null,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(m.icon, color: m.color, size: 24),
+              Container(
+                width: 22,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: m.color,
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(color: Colors.black38),
+                ),
+              ),
+              const SizedBox(height: 2),
               Text(m.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       color: kPanelText,
                       fontSize: 11,
@@ -408,8 +499,8 @@ class BuildScreen extends StatelessWidget {
                   Image.asset(Img.iconSilver, width: 12),
                   const SizedBox(width: 2),
                   Text('$cost',
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 11)),
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 11)),
                 ],
               ),
             ],

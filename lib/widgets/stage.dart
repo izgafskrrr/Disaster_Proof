@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/house.dart';
 import 'iso_grid.dart';
@@ -14,6 +14,10 @@ class StageScene extends StatelessWidget {
   final double Function(Piece)? damageOf;
   final void Function(GridTap tap)? onTap;
   final Offset shake;
+  final void Function(double gx, double gy)? onDragStart;
+  final void Function(double gx, double gy)? onDragUpdate;
+  final VoidCallback? onDragEnd;
+  final BuildPreview? preview;
 
   const StageScene({
     super.key,
@@ -22,6 +26,10 @@ class StageScene extends StatelessWidget {
     this.damageOf,
     this.onTap,
     this.shake = Offset.zero,
+    this.onDragStart,
+    this.onDragUpdate,
+    this.onDragEnd,
+    this.preview,
   });
 
   // ขนาดภาพพื้นหลังจริง และตำแหน่งกึ่งกลางพื้นดินที่ราบ (เป็นสัดส่วนของภาพ)
@@ -63,6 +71,10 @@ class StageScene extends StatelessWidget {
                   rotation: rotation,
                   damageOf: damageOf,
                   onTap: onTap,
+                  onDragStart: onDragStart,
+                  onDragUpdate: onDragUpdate,
+                  onDragEnd: onDragEnd,
+                  preview: preview,
                 ),
               ),
             ),
